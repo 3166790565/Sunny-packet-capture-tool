@@ -51,7 +51,24 @@ class SunnyNet:
 
     def __del__(self):
         """ 释放SunnyNet资源 """
-        SunnyDLL.DLLSunny.ReleaseSunnyNet(self.__context)
+        try:
+            self.release()
+        except Exception:
+            pass
+
+    def release(self):
+        """显式释放SunnyNet资源，避免等待循环引用触发析构。"""
+        context = self.__context
+        if not context:
+            return
+        self.__context = 0
+        self.__ws_callback__py = None
+        self.__tcp_callback__py = None
+        self.__http_callback__py = None
+        self.__udp_callback__py = None
+        self.__ScriptLogCallback__py = None
+        self.__ScriptCodeCallback__py = None
+        SunnyDLL.DLLSunny.ReleaseSunnyNet(context)
 
     def __http_callback__(self, SunnyContext, TheologyID, MessageId, EventType, Method, URL, Error, pid):
         if self.__http_callback__py is None:
@@ -276,6 +293,8 @@ class SunnyNet:
 
     def stop(self) -> None:
         """ 停止中间件并关闭IE代理 """
+        if not self.__context:
+            return
         self.cancel_ie_proxy()
         SunnyDLL.DLLSunny.SunnyNetClose(self.__context)
 

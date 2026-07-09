@@ -65,7 +65,7 @@ class CaptureEngine:
             return CertificateResult(False, f"证书安装失败：{exc}")
         finally:
             try:
-                app.stop()
+                self._dispose_app(app)
             except Exception:
                 pass
         if not ok:
@@ -100,7 +100,7 @@ class CaptureEngine:
             app.process_add_name(normalized_process)
         except Exception:
             try:
-                app.stop()
+                self._dispose_app(app)
             except Exception:
                 pass
             raise
@@ -116,7 +116,7 @@ class CaptureEngine:
             pem = app.export_cert()
         finally:
             try:
-                app.stop()
+                self._dispose_app(app)
             except Exception:
                 pass
         match = re.search(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", pem, re.S)
@@ -172,6 +172,13 @@ class CaptureEngine:
             script_code_callback,
         )
 
+    @staticmethod
+    def _dispose_app(app: SunnyNet) -> None:
+        try:
+            app.stop()
+        finally:
+            app.release()
+
     def stop(self) -> None:
         app = self._app
         self._app = None
@@ -182,7 +189,7 @@ class CaptureEngine:
         try:
             app.process_cancel_all()
         finally:
-            app.stop()
+            self._dispose_app(app)
         self.on_status("抓包已停止")
 
     def _handle_http(self, conn: HTTPEvent) -> None:
